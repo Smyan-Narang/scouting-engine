@@ -1,6 +1,7 @@
 import numpy as np
 import pandas as pd
-import match as mt
+
+from scouting import match as mt
 
 
 def _tm():

@@ -1,6 +1,7 @@
 import numpy as np
 import pandas as pd
-import clean_stats as cs
+
+from scouting import clean_stats as cs
 
 
 def _raw():

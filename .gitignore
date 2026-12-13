@@ -6,3 +6,6 @@ __pycache__/
 *.pyc
 mlruns/
 .pytest_cache/
+notes/
+.ruff_cache/
+private/
