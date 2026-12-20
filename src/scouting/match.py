@@ -168,7 +168,7 @@ def run(stats_path, tm_dir, out_path, review_path, overrides_path=None):
     print(el.match_method.replace("", "none").value_counts().to_string())
     print("flags:", el.flag.value_counts().to_dict())
     usable = el[el.flag.isin(["ok", "left_big5"])]
-    print(f"usable for value model (matched, has a Jun-2025 value): {len(usable)}")
+    print(f"usable (matched, has a Jun-2025 value): {len(usable)}")
     print("by position:", usable.pos_primary.value_counts().to_dict())
     return m
 
