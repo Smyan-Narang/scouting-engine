@@ -74,28 +74,55 @@ class Engine:
         row = self.cand[self.cand.player_id == m.players.tm_player_id.iat[qi]]
         return float(np.exp(row.logv.iat[0])) if len(row) else float("nan")
 
-    def recommend(self, query_key: str, buyer_id: int, n: int = 10, gate: float | None = 0.3,
-                  max_value_ratio: float | None = None) -> pd.DataFrame:
-        """Keep the `gate` share (default 30%) of candidates the buyer is most likely to sign, rank them by style similarity. Price is shown, not scored: market value, its
-        and its ratio to the departing player's value.
-        max_value_ratio=1.0 keeps only players valued at or below the departing player."""
+    MODES = ("similar", "likely", "balanced")
+
+    def recommend(self, query_key: str, buyer_id: int, n: int = 10, mode: str = "similar",
+                  gate: float | None = 0.3, max_value_ratio: float | None = None) -> pd.DataFrame:
+        """Ranked replacements for `query_key` at club `buyer_id`.
+
+        mode="similar"  (default) keep the `gate` share (30%) most feasible, rank by style similarity.
+        mode="likely"   rank by feasibility only: the most probable real signing (backtest hit@10 35%).
+        mode="balanced" rank by similarity x feasibility, no gate.
+        Price is shown, never scored. max_value_ratio=1.0 keeps only players valued at or below the
+        departing player."""
+        if mode not in self.MODES:
+            raise ValueError(f"mode must be one of {self.MODES}")
         c = self.candidates(query_key, buyer_id)
         c["value_vs_departed"] = c.market_value / self.departed_value(query_key)
         if max_value_ratio is not None:
             c = c[c.value_vs_departed <= max_value_ratio]
-        r = self.score(c, a=1.0, cw=0.0, gate=gate).head(n)
-        return r[["Player", "main_squad", "Age", "sim_pct", "feas_pct", "market_value", "value_vs_departed"]]
+        if mode == "similar":
+            r = self.score(c, a=1.0, cw=0.0, gate=gate)
+        elif mode == "likely":
+            r = self.score(c, a=0.0, cw=1.0)
+        else:
+            r = self.score(c, a=1.0, cw=1.0)
+        return r.head(n)[["player_key", "Player", "main_squad", "Age", "score", "sim_pct", "feas_pct",
+                          "market_value", "value_vs_departed"]].reset_index(drop=True)
+
+    def club_names(self) -> pd.DataFrame:
+        """Big-5 clubs available as buyers: club_id, name, league code (GB1, ES1, IT1, L1, FR1)."""
+        v = self.v
+        nm = (v[v.current_club_id.isin(self.clubs.index)].sort_values("date")
+              .drop_duplicates("current_club_id", keep="last").set_index("current_club_id").current_club_name)
+        out = pd.DataFrame({"club_id": self.clubs.index, "name": nm.reindex(self.clubs.index).to_numpy(),
+                            "league": self.clubs.comp.to_numpy()})
+        return out.sort_values("name").reset_index(drop=True)
+
+    def players(self) -> pd.DataFrame:
+        """Players that can be used as the query (eligible outfield players): player_key (unique id),
+        name, squad, position group, age."""
+        parts = [m.players[["player_key", "Player", "main_squad", "pos_primary", "Age"]] for m in self.models.values()]
+        return pd.concat(parts, ignore_index=True).sort_values("Player").reset_index(drop=True)
 
 
 def club_id(engine: Engine, name: str) -> int:
     """Transfermarkt id of a Big-5 club from part of its name (e.g. 'Tottenham')."""
-    v = engine.v
-    nm = (v[v.current_club_id.isin(engine.clubs.index)].sort_values("date")
-          .drop_duplicates("current_club_id", keep="last").set_index("current_club_id").current_club_name)
-    hits = nm[nm.str.contains(name, case=False, regex=False)]
+    cl = engine.club_names()
+    hits = cl[cl.name.str.contains(name, case=False, regex=False)]
     if len(hits) != 1:
-        raise ValueError(f"{name!r} matches {hits.tolist()}: be more specific")
-    return int(hits.index[0])
+        raise ValueError(f"{name!r} matches {hits.name.tolist()}: be more specific")
+    return int(hits.club_id.iat[0])
 
 
 def main(matched_csv: str, tm_folder: str, player_key: str, club: str, year: int = 2025) -> None:
