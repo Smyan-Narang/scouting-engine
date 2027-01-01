@@ -39,12 +39,12 @@ def test_clubs(client):
     assert {c["league"] for c in clubs} == {"GB1", "ES1", "IT1", "L1", "FR1"}
 
 
-def test_search_romero_returns_four_different_keys(client):
+def test_search_romero_returns_three_different_keys(client):
+    # the data has four Romeros, but Luka Romero played under 900 minutes, so he cannot be the query
     hits = client.get("/players/search", params={"q": "ROMERO"}).json()
-    assert len({h["player_key"] for h in hits}) == len(hits) == 4
+    assert len({h["player_key"] for h in hits}) == len(hits) == 3
     assert ROMERO in {h["player_key"] for h in hits}
     assert set(hits[0]) == {"player_key", "name", "squad", "position", "age"}
-
 
 def test_search_limit_and_no_match(client):
     assert len(client.get("/players/search", params={"q": "a", "limit": 3}).json()) == 3
