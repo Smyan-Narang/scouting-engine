@@ -55,3 +55,18 @@ moves; no wages, squad needs or point-in-time contract length.
 Data: put FBref `players_data-2024_2025.csv` and the Transfermarkt files
 (`players.csv`, `player_valuations.csv`, `transfers.csv`) in `data/` and `data/tm/`. They are not
 redistributed; download them yourself.
+
+## Run the API
+    python -m pip install -r requirements.txt -r requirements-api.txt
+    PYTHONPATH=src uvicorn scouting_api.app:app --reload
+
+Windows PowerShell: `$env:PYTHONPATH="src"; uvicorn scouting_api.app:app --reload`
+
+Interactive docs: http://localhost:8000/docs. Find the club id in `/clubs` and the player key in
+`/players/search` (URL-encode it: `|` is `%7C`), then:
+
+    curl "localhost:8000/players/search?q=romero"
+    curl "localhost:8000/recommend?player_key=Cristian%20Romero%7C1998&club_id=148"
+
+Env vars: `SCOUTING_DATA_DIR` (default `data`), `SCOUTING_YEAR` (default `2025`), `CORS_ORIGINS`
+(comma separated, default `*`). API tests that need the data files are skipped when they are missing.
